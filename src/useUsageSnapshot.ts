@@ -21,6 +21,13 @@ function validAgents(value: unknown): value is Agent[] {
   });
 }
 
+function validCodexAccount(account: UsageSnapshot["codexAccount"]) {
+  return account === undefined || Boolean(account && Number.isFinite(Date.parse(account.observedAt)) &&
+    Number.isSafeInteger(account.totalTokens) && account.totalTokens >= 0 &&
+    Array.isArray(account.daily) && account.daily.length > 0 && account.daily.every((row) =>
+      row && datePattern.test(row.date) && Number.isSafeInteger(row.tokens) && row.tokens >= 0));
+}
+
 function readSnapshot(value: unknown): UsageSnapshot {
   const data = value as UsageSnapshot | null;
   if (!data || data.schemaVersion !== 1 || !Number.isFinite(Date.parse(data.generatedAt)) ||
@@ -28,6 +35,7 @@ function readSnapshot(value: unknown): UsageSnapshot {
     !data.coverage || !datePattern.test(data.coverage.from) || !datePattern.test(data.coverage.through) ||
     !validMetrics(data.totals) || !validAgents(data.agents) || !Array.isArray(data.daily) ||
     !data.daily.every((day) => validMetrics(day) && datePattern.test(day.date) && validAgents(day.agents)) ||
+    (data.claudeCloud !== undefined && data.claudeCloud !== true) || !validCodexAccount(data.codexAccount) ||
     !data.pricingGap || !Number.isFinite(data.pricingGap.totalTokens) || data.pricingGap.totalTokens < 0 ||
     !Number.isFinite(data.pricingGap.modelCount) || data.pricingGap.modelCount < 0) {
     throw new Error("Invalid usage snapshot");

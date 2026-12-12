@@ -92,7 +92,7 @@ export default function TokenMaxxing() {
         {codexAccount && <section className="tm-codex-account" aria-labelledby="tm-codex-account-title">
           <div>
             <h2 id="tm-codex-account-title">Codex account activity</h2>
-            <p>OpenAI reports one daily token count across the signed-in account. It can include cloud and local activity. These totals overlap with the MacBook ledger, so they have their own view.</p>
+            <p>OpenAI reports daily account totals without a cloud-only breakdown. The numbers can include both cloud and local activity and overlap with the ledger above.</p>
           </div>
           <div>
             <strong>{fullNumber.format(codexAccount.totalTokens)} tokens</strong>
