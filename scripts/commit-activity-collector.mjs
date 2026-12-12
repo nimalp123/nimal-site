@@ -46,10 +46,19 @@ async function readBranches(cache, repo) {
     const defaultRef = `refs/remotes/origin/${repo.default_branch}`;
     if (!refs.split("\n").includes(defaultRef)) throw new Error("Missing default branch");
     const [log, defaults] = await Promise.all([
-      git(directory, "log", "--remotes=origin", "--no-show-signature", "--format=%H%x09%ae%x09%at"),
+      git(directory, "log", "--remotes=origin", "--no-show-signature", "-z",
+        "--format=%H%x1f%ae%x1f%at%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1f)"),
       git(directory, "rev-list", defaultRef),
     ]);
-    return { repo, rows: log.trimEnd().split("\n").map((row) => row.split("\t")), defaultOids: defaults.trimEnd().split("\n") };
+    const rows = log.split("\0").filter(Boolean).map((row) => {
+      const [oid, email, seconds, ...trailers] = row.split("\x1f");
+      const coAuthors = trailers.flatMap((value) => {
+        const address = value.match(/<([^<>\s]+)>\s*$/)?.[1];
+        return address ? [address] : [];
+      });
+      return [oid, email, seconds, ...coAuthors];
+    });
+    return { repo, rows, defaultOids: defaults.trimEnd().split("\n") };
   } catch {
     throw new Error(`Could not fully read branches for repository ID ${repo.id}`);
   }
@@ -76,21 +85,32 @@ async function linkedEmails(refs, previous) {
     const repositories = Map.groupBy(batch, ([, ref]) => ref.repo);
     const query = [...repositories].map(([fullName, entries], index) => {
       const [owner, name] = fullName.split("/");
-      const commits = entries.map(([, { oid }]) => `c${oid}: object(expression: "${oid}") {
-        ... on Commit { author { user { login } } }
-      }`).join("\n");
+      const commits = entries.map(([, { oid, coAuthor }], commitIndex) => {
+        const fields = coAuthor
+          ? "authors(first: 100) { nodes { email user { login } } pageInfo { hasNextPage } }"
+          : "author { user { login } }";
+        return `c${commitIndex}: object(expression: "${oid}") { ... on Commit { ${fields} } }`;
+      }).join("\n");
       return `r${index}: repository(owner: "${owner}", name: "${name}") { ${commits} }`;
     }).join("\n");
     const result = await gh("graphql", "-f", `query={ ${query} }`);
     if (result.errors?.length) throw new Error("Could not resolve GitHub commit authors");
     [...repositories.values()].forEach((entries, index) => {
-      for (const [email, { oid }] of entries) {
-        const commit = result.data?.[`r${index}`]?.[`c${oid}`];
+      entries.forEach(([email, { coAuthor }], commitIndex) => {
+        const commit = result.data?.[`r${index}`]?.[`c${commitIndex}`];
         if (!commit) throw new Error("A commit changed while resolving GitHub authors");
-        const owned = commit.author?.user?.login?.toLowerCase() === login;
+        const actor = coAuthor
+          ? commit.authors?.nodes?.find((node) => node?.email?.toLowerCase() === email)
+          : commit.author;
+        if (coAuthor && !actor) {
+          // GitHub may ignore a trailer. Avoid caching that as an account-link decision.
+          if (commit.authors?.pageInfo?.hasNextPage) throw new Error("GitHub author list exceeded its page size");
+          return;
+        }
+        const owned = actor?.user?.login?.toLowerCase() === login;
         if (owned) linked.add(email);
         cache.set(email, owned);
-      }
+      });
     });
   }
   return { linked, identities: { day: today, owners: Object.fromEntries(cache) } };
@@ -100,8 +120,8 @@ export function aggregateCommitActivity(histories, linked, scannedAt) {
   const known = new Map();
   const defaults = new Set();
   for (const { rows, defaultOids } of histories) {
-    for (const [oid, email, seconds] of rows) {
-      if (linked.has(email.toLowerCase())) known.set(oid, Number(seconds));
+    for (const [oid, email, seconds, ...coAuthors] of rows) {
+      if ([email, ...coAuthors].some((actor) => linked.has(actor.toLowerCase()))) known.set(oid, Number(seconds));
     }
     for (const oid of defaultOids) defaults.add(oid);
   }
@@ -125,9 +145,11 @@ export function aggregateCommitActivity(histories, linked, scannedAt) {
 export async function collectCommitActivity(cache, previous) {
   const viewer = await gh("user");
   if (viewer.id !== userId || viewer.login !== login) throw new Error("GitHub is signed into another account");
-  const repos = (await gh("--paginate", "--slurp", "/user/repos?affiliation=owner&per_page=100")).flat();
-  if (!repos.length || repos.some((repo) => repo.owner.id !== userId || !Number.isSafeInteger(repo.id)
-    || !/^nimalp123\/[\w.-]+$/i.test(repo.full_name))) throw new Error("Unexpected owned repository listing");
+  const listing = (await gh("--paginate", "--slurp",
+    "/user/repos?affiliation=owner,collaborator,organization_member&per_page=100")).flat();
+  if (!listing.some((repo) => repo.owner?.id === userId) || listing.some((repo) => !Number.isSafeInteger(repo.id)
+    || !/^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(repo.full_name))) throw new Error("Unexpected GitHub repository listing");
+  const repos = [...new Map(listing.map((repo) => [repo.id, repo])).values()];
 
   const histories = [];
   for (let offset = 0; offset < repos.length; offset += 4) {
@@ -137,12 +159,16 @@ export async function collectCommitActivity(cache, previous) {
   }
   const refs = new Map();
   for (const { rows, repo } of histories) {
-    for (const [oid, email, seconds] of rows) {
+    for (const [oid, email, seconds, ...coAuthors] of rows) {
       if (!/^[0-9a-f]{40}$/.test(oid) || email === undefined || !/^-?\d+$/.test(seconds)) {
         throw new Error("Git returned an invalid author record");
       }
       const key = email.toLowerCase();
-      if (!refs.has(key)) refs.set(key, { repo: repo.full_name, oid });
+      if (!refs.has(key) || refs.get(key).coAuthor) refs.set(key, { repo: repo.full_name, oid, coAuthor: false });
+      for (const coAuthor of coAuthors) {
+        const key = coAuthor.toLowerCase();
+        if (!refs.has(key)) refs.set(key, { repo: repo.full_name, oid, coAuthor: true });
+      }
     }
   }
   const { linked, identities } = await linkedEmails(refs, previous);

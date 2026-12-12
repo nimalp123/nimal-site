@@ -7,13 +7,14 @@ test("deduplicates exact IDs globally and checks default reachability across rep
   const joined = ["1".repeat(40), "OWNER@example.com", "1796457600"];
   const branch = ["2".repeat(40), "owner@example.com", "1796457600"];
   const sameSecond = ["3".repeat(40), "owner@example.com", "1796457600"];
+  const coAuthored = ["5".repeat(40), "other@example.com", "1796457600", "Owner@example.com"];
   const other = ["4".repeat(40), "other@example.com", "1796457600"];
   const histories = [
-    { rows: [joined, branch, sameSecond, other, branch], defaultOids: [] },
-    { rows: [joined, branch], defaultOids: [joined[0]] },
+    { rows: [joined, branch, sameSecond, coAuthored, other, branch], defaultOids: [] },
+    { rows: [joined, branch, coAuthored], defaultOids: [joined[0]] },
   ];
   const snapshot = aggregateCommitActivity(histories, new Set(["owner@example.com"]), new Date("2026-12-11T00:00:00.000Z"));
-  assert.deepEqual(snapshot.daily, [{ date: commitDay(1796457600 * 1000), commits: 3, branchOnly: 2 }]);
+  assert.deepEqual(snapshot.daily, [{ date: commitDay(1796457600 * 1000), commits: 4, branchOnly: 3 }]);
   assert.equal(snapshot.repositories, 2);
 });
 

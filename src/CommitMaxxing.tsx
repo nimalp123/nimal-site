@@ -176,11 +176,11 @@ export default function CommitMaxxing() {
         <main id="commit-main">
           <div className="cm-intro">
             <h1>Commitmaxxing<span>.</span></h1>
-            <p>My GitHub commits across every branch of my public and private repositories. Each commit SHA counts once.</p>
+            <p>My GitHub commits across every branch of my personal, organization, and collaborator repositories. Each commit SHA counts once.</p>
           </div>
           <ActivityCalendar snapshot={snapshot} />
           <div className="cm-method">
-            <p>Counts commits GitHub attributes to me that are reachable from current branches, grouped by author date in Pacific time.</p>
+            <p>Counts commits GitHub attributes to me on current branches, by author date in Pacific time. GitHub’s profile also counts other activity, including pull requests, issues, and reviews.</p>
             <p>{snapshot.repositories} repositories scanned <span>·</span> <time dateTime={snapshot.scannedAt}>{syncLabel.format(new Date(snapshot.scannedAt))} PT</time></p>
           </div>
         </main>
