@@ -97,6 +97,18 @@ Only dates, numeric totals, allowlisted coverage fields, and approved agent or m
 
 `npm run publish:usage` publishes only `data/token-usage.json` in the existing public `nimalp123/nimalp123` profile repository using the GitHub CLI's existing authentication. It verifies the repository is public and skips unchanged usage. The profile README stays independent. This data file doesn't trigger a website deployment or the profile's shared-asset workflow.
 
+### Cursor and Grok Bot dashboard imports
+
+Use **Usage → Usage events → More actions → Export CSV** in the signed-in Cursor dashboard. Export complete UTC dates where possible and pass overlapping exports from oldest to newest. The import replaces earlier records for each UTC date present in an export. It converts event dates to Pacific time for the ledger and counts Grok Bot model aliases under Grok Bot.
+
+```sh
+node scripts/import-dashboard-usage.mjs --publish /path/to/usage-events.csv
+```
+
+For local review, use `--output /tmp/dashboard-usage.json` in place of `--publish`. Keep raw CSVs outside git. Only date, allowlisted model and tool labels, and token totals are published. The importer updates `data/dashboard-usage.json` in the public profile repository without touching the hourly CLI feed. The website has a checked-in dashboard aggregate for fallback. Dashboard amounts marked Included or Free are subscription billing data. The importer estimates API value using verified token rates and tracks remaining tokens as unpriced. Sonnet 5.5 cache write duration is absent from the export, so its cache writes are unpriced.
+
+Codex Ultra uses the same API token rates as Max reasoning. Output already includes reasoning tokens. Speed uses the recorded service tier independently. The account dashboard's model shares and token totals lack the token-type breakdown required to estimate cloud API value.
+
 The public `/data/token-usage.json` route reads that sanitized public file through `/api/token-usage`, with a short cache and the initial snapshot as a fallback. Vite uses the same handler locally. Keep the fallback outside `public/` so Vercel's static-file handling cannot shadow the live route. No local log access or GitHub secret is present on Vercel.
 
 `npm run install:usage-updater` installs the per-user `com.nimalp123.tokenmaxxing` launch agent to publish hourly while this Mac is awake. Its logs and reviewable plist copy stay in ignored `artifacts/`. Prepare the plist without installing via `node scripts/install-usage-updater.mjs --prepare`; remove only this updater via `node scripts/install-usage-updater.mjs --uninstall`.

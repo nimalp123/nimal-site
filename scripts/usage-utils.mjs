@@ -6,7 +6,7 @@ export const PUBLIC_USAGE_REPO = "nimalp123/nimalp123";
 export const PUBLIC_USAGE_PATH = "data/token-usage.json";
 
 const agents = new Set([
-  "claude", "codex", "antigravity", "grok", "hermes", "kimi", "opencode", "other",
+  "claude", "codex", "antigravity", "grok", "hermes", "kimi", "opencode", "other", "cursor", "grok-bot",
 ]);
 export const USAGE_METRICS = [
   "inputTokens", "outputTokens", "cacheCreationTokens", "cacheReadTokens",
@@ -322,6 +322,12 @@ export function validatePublicUsage(input) {
     codexAccount: input.codexAccount === undefined ? undefined : sanitizeCodexAccount(input.codexAccount),
   });
   if (input.codexAccount && input.codexAccount.totalTokens !== output.codexAccount.totalTokens) invalid();
+  if (input.dashboardUsage !== undefined) {
+    output.dashboardUsage = {
+      importedAt: timestamp(input.dashboardUsage?.importedAt),
+      through: date(input.dashboardUsage?.through),
+    };
+  }
   equalMetrics(output.totals, metrics(input.totals));
   if (input.coverage?.from !== output.coverage.from || input.coverage?.through !== output.coverage.through) invalid();
   const providedAgents = new Map();
@@ -340,7 +346,8 @@ export function validatePublicUsage(input) {
   const modelCount = number(input.pricingGap?.modelCount);
   const totalTokens = number(input.pricingGap?.totalTokens);
   const componentTotal = components.reduce((sum, key) => sum + output.totals[key], 0);
-  if (totalTokens > componentTotal || (modelCount === 0 && totalTokens !== 0)) invalid();
+  const gapLimit = output.dashboardUsage ? Math.max(output.totals.totalTokens, componentTotal) : componentTotal;
+  if (totalTokens > gapLimit || (modelCount === 0 && totalTokens !== 0)) invalid();
   output.pricingGap = { modelCount, totalTokens };
   return output;
 }

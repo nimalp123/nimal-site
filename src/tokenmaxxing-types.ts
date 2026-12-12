@@ -29,6 +29,7 @@ export type UsageSnapshot = {
   source: { tool: string; version: string; scope: string };
   claudeCloud?: true;
   codexAccount?: CodexAccount;
+  dashboardUsage?: { importedAt: string; through: string };
   coverage: { from: string; through: string };
   pricingGap: { modelCount: number; totalTokens: number };
   totals: UsageMetrics;

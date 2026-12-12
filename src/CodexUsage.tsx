@@ -61,7 +61,7 @@ export default function CodexUsage({ account, daily }: { account?: CodexAccount;
         </div>
         <div>
           <h4>Codex usage recorded on this Mac</h4>
-          <p>Token counts and estimated API value, grouped by Pacific date.</p>
+          <p>Token counts and estimated API value, grouped by Pacific date. Ultra is priced as Max reasoning. Reasoning tokens are already included in output. Recorded Fast usage uses OpenAI’s Fast rates.</p>
           {recorded?.length ? <table aria-label="Recorded Codex model usage">
             <thead><tr><th scope="col">Model & speed</th><th scope="col">Tokens</th><th scope="col">API value</th></tr></thead>
             <tbody>{recorded.map(({ model, tokens, estimatedCost, speeds }) =>

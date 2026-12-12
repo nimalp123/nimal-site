@@ -50,6 +50,7 @@ export default defineConfig(({ mode }) => {
   });
   const usageHandler = createTokenUsageHandler({
     fallback: JSON.parse(readFileSync(new URL("./server/token-usage.snapshot.json", import.meta.url), "utf8")),
+    dashboardFallback: JSON.parse(readFileSync(new URL("./server/dashboard-usage.snapshot.json", import.meta.url), "utf8")),
   });
   return {
     build: {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { UsageMetrics as Metrics, UsageAgent as Agent, CodexRecordedModel, UsageSnapshot } from "./tokenmaxxing-types";
 
 const metricKeys: (keyof Metrics)[] = ["inputTokens", "outputTokens", "cacheCreationTokens", "cacheReadTokens", "totalTokens", "totalCost"];
-const agentNames = { claude: true, codex: true, antigravity: true, grok: true, hermes: true, kimi: true, opencode: true, other: true };
+const agentNames = { claude: true, codex: true, antigravity: true, grok: true, hermes: true, kimi: true, opencode: true, other: true, cursor: true, "grok-bot": true };
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const speeds = new Set(["standard", "fast", "ultrafast", "flex", "batch", "unknown"]);
 const validCount = (value: number) => Number.isSafeInteger(value) && value >= 0;
@@ -49,6 +49,7 @@ function readSnapshot(value: unknown): UsageSnapshot {
     !validMetrics(data.totals) || !validAgents(data.agents) || !Array.isArray(data.daily) ||
     !data.daily.every((day) => validMetrics(day) && datePattern.test(day.date) && validAgents(day.agents) && validCodexModels(day.codexModels)) ||
     (data.claudeCloud !== undefined && data.claudeCloud !== true) || !validCodexAccount(data.codexAccount) ||
+    (data.dashboardUsage !== undefined && (!data.dashboardUsage || !Number.isFinite(Date.parse(data.dashboardUsage.importedAt)) || !datePattern.test(data.dashboardUsage.through))) ||
     !data.pricingGap || !Number.isFinite(data.pricingGap.totalTokens) || data.pricingGap.totalTokens < 0 ||
     !Number.isFinite(data.pricingGap.modelCount) || data.pricingGap.modelCount < 0) {
     throw new Error("Invalid usage snapshot");

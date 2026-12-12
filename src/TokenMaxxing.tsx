@@ -10,6 +10,7 @@ import "./tokenmaxxing.css";
 const agentNames: Record<string, string> = {
   claude: "Claude", codex: "Codex", antigravity: "Antigravity", grok: "Grok",
   hermes: "Hermes", kimi: "Kimi", opencode: "OpenCode", other: "Other",
+  cursor: "Cursor", "grok-bot": "Grok Bot",
 };
 const tokenParts = [
   { key: "cacheReadTokens", label: "Cache reads", className: "cache-read" },
@@ -85,7 +86,7 @@ export default function TokenMaxxing() {
 
           <section className="tm-agent-mix" aria-labelledby="tm-agents-title">
             <div className="tm-agent-heading"><div><span className="tm-kicker">03 / THE TOOLCHAIN</span><h2 id="tm-agents-title">Agent mix.</h2></div><span className="tm-agent-heading-label">API VALUE / TOKENS</span></div>
-            <div className="tm-agent-rows">{activeAgents.map((agent, index) => <div className="tm-agent-row" key={agent.id}><div className="tm-agent-name"><span>{String(index + 1).padStart(2, "0")}</span><strong>{agentNames[agent.id]}</strong></div><div className="tm-agent-numbers"><strong>{usd.format(agent.totalCost)}</strong><span>{fullNumber.format(agent.totalTokens)} tokens</span></div><div className="tm-agent-bar" aria-hidden="true"><span style={{ width: `${activeAgents[0].totalCost > 0 ? agent.totalCost / activeAgents[0].totalCost * 100 : 0}%` }} /></div></div>)}</div>
+            <div className="tm-agent-rows">{activeAgents.map((agent, index) => <div className="tm-agent-row" key={agent.id}><div className="tm-agent-name"><span>{String(index + 1).padStart(2, "0")}</span><strong>{agentNames[agent.id]}</strong></div><div className="tm-agent-numbers"><strong>{agent.totalCost === 0 && (agent.id === "cursor" || agent.id === "grok-bot") ? "Unpriced" : usd.format(agent.totalCost)}</strong><span>{fullNumber.format(agent.totalTokens)} tokens</span></div><div className="tm-agent-bar" aria-hidden="true"><span style={{ width: `${activeAgents[0].totalCost > 0 ? agent.totalCost / activeAgents[0].totalCost * 100 : 0}%` }} /></div></div>)}</div>
           </section>
         </div>
 
@@ -93,7 +94,7 @@ export default function TokenMaxxing() {
 
         <section className="tm-source" aria-labelledby="tm-source-title">
           <div><span className="tm-kicker">04 / THE FINE PRINT</span><h2 id="tm-source-title">Real logs.<br /><i>Clear scope.</i></h2></div>
-          <div className="tm-source-copy"><p>The ledger combines MacBook CLI logs{snapshot.claudeCloud && " and available Claude Code Cloud transcripts"} with <strong>ccusage</strong>.{snapshot.claudeCloud && " Older cloud turns can be missing from retained transcripts."}</p><p>Dollar figures estimate the API value of recorded usage. Tokens include input, output, cache creation, cache reads, and other reported usage.</p>{snapshot.pricingGap.totalTokens > 0 && <p className="tm-pricing-gap">{compact(snapshot.pricingGap.totalTokens)} tracked tokens across {snapshot.pricingGap.modelCount} unpriced models contribute $0 to the estimate. The dollar total is incomplete.</p>}<div className="tm-source-meta"><span>LAST SYNCED <time dateTime={snapshot.generatedAt}>{synced}</time></span><span>TIMEZONE / PACIFIC</span></div></div>
+          <div className="tm-source-copy"><p>The ledger combines MacBook CLI logs{snapshot.claudeCloud && " and available Claude Code Cloud transcripts"} with <strong>ccusage</strong>.{snapshot.claudeCloud && " Older cloud turns can be missing from retained transcripts."}</p>{snapshot.dashboardUsage && <p>Cursor and Grok Bot are included for imported dashboard dates through <time dateTime={snapshot.dashboardUsage.through}>{snapshot.dashboardUsage.through}</time>. Dollar estimates include token types with a verified rate. Grok Bot’s dashboard model aliases have no verified API rate.</p>}<p>Dollar figures estimate the API value of recorded usage. Tokens include input, output, cache creation, cache reads, and other reported usage.</p>{snapshot.pricingGap.totalTokens > 0 && <p className="tm-pricing-gap">{compact(snapshot.pricingGap.totalTokens)} tracked tokens are missing an API price. The dollar total is incomplete.</p>}<div className="tm-source-meta"><span>LAST SYNCED <time dateTime={snapshot.generatedAt}>{synced}</time></span><span>TIMEZONE / PACIFIC</span></div></div>
         </section>
       </main>
     </PageFrame>

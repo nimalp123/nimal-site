@@ -7,6 +7,7 @@ import {
   buildPublicUsage, serializeUsage, publishPublicUsage, USAGE_VERSION, USAGE_TIMEZONE,
 } from "./usage-utils.mjs";
 import { collectCloudUsage } from "./cloud-usage.mjs";
+import { githubApi } from "./usage-github.mjs";
 
 const cloudCache = fileURLToPath(new URL("../local-data/usage-cloud", import.meta.url));
 const usageConfig = fileURLToPath(new URL("./ccusage.json", import.meta.url));
@@ -24,24 +25,6 @@ function options(argv) {
   }
   if (!result.output && !result.publish) throw new Error("Choose --output or --publish");
   return result;
-}
-
-function githubApi(endpoint, { method, body }) {
-  const args = ["api", "--method", method, endpoint, "-H", "Accept: application/vnd.github+json"];
-  if (body) args.push("--input", "-");
-  const result = spawnSync("gh", args, {
-    encoding: "utf8", input: body ? JSON.stringify(body) : undefined,
-    maxBuffer: 4 * 1024 * 1024, timeout: 30_000,
-  });
-  if (result.status !== 0) {
-    const status = Number(result.stderr?.match(/HTTP (\d{3})/)?.[1]);
-    if ([404, 409, 422].includes(status)) return { status };
-    throw new Error("GitHub usage update failed");
-  }
-  let data;
-  try { data = JSON.parse(result.stdout); }
-  catch { throw new Error("GitHub usage response was invalid"); }
-  return { status: method === "PUT" ? 200 : 200, data };
 }
 
 async function main() {

@@ -11,6 +11,7 @@ const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD",
 const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const agents: Record<string, string> = {
   claude: "Claude", codex: "Codex", antigravity: "Antigravity", grok: "Grok", hermes: "Hermes", kimi: "Kimi", opencode: "OpenCode", other: "Other",
+  cursor: "Cursor", "grok-bot": "Grok Bot",
 };
 const parts = [
   { key: "inputTokens", label: "Input" },

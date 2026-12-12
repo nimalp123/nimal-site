@@ -1,13 +1,16 @@
 import { createHash } from "node:crypto";
-import { validatePublicUsage } from "../scripts/usage-utils.mjs";
+import { PUBLIC_USAGE_REPO, validatePublicUsage } from "../scripts/usage-utils.mjs";
+import { DASHBOARD_USAGE_PATH, mergeDashboardUsage, validateDashboardUsage } from "../scripts/dashboard-usage.mjs";
 
 const upstream = "https://raw.githubusercontent.com/nimalp123/nimalp123/main/data/token-usage.json";
+const dashboardUpstream = `https://raw.githubusercontent.com/${PUBLIC_USAGE_REPO}/main/${DASHBOARD_USAGE_PATH}`;
 const cacheDuration = 60_000;
 
 export function createTokenUsageHandler({
-  fetchImpl = fetch, now = Date.now, fallback,
+  fetchImpl = fetch, now = Date.now, fallback, dashboardFallback,
 } = {}) {
-  const snapshot = fallback ? validatePublicUsage(fallback) : undefined;
+  let snapshot = fallback ? validatePublicUsage(fallback) : undefined;
+  let dashboard = dashboardFallback ? validateDashboardUsage(dashboardFallback) : undefined;
   let cached;
   let pending;
 
@@ -19,20 +22,28 @@ export function createTokenUsageHandler({
     };
   }
 
+  async function fetchUsage(url, validate) {
+    const response = await fetchImpl(url, {
+      method: "GET", headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) throw new Error("Usage upstream unavailable");
+    return validate(await response.json());
+  }
+
   async function refresh() {
-    try {
-      const response = await fetchImpl(upstream, {
-        method: "GET", headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(8_000),
-      });
-      if (!response.ok) throw new Error("Usage upstream unavailable");
-      cached = value(await response.json(), "live");
-    } catch {
-      // Keep a previously valid aggregate or the deployment's checked-in snapshot.
-      if (cached) cached = { ...cached, source: "snapshot", checkedAt: now() };
-      else if (snapshot) cached = value(snapshot, "snapshot");
-      else throw new Error("Usage unavailable");
+    const [native, imported] = await Promise.allSettled([
+      fetchUsage(upstream, validatePublicUsage),
+      dashboard && fetchUsage(dashboardUpstream, validateDashboardUsage),
+    ]);
+    if (native.status === "fulfilled") snapshot = native.value;
+    if (imported.status === "fulfilled" && imported.value && imported.value.importedAt >= dashboard.importedAt) {
+      dashboard = imported.value;
     }
+    // Each feed can continue using its last valid data during an upstream outage.
+    if (!snapshot) throw new Error("Usage unavailable");
+    cached = value(dashboard ? mergeDashboardUsage(snapshot, dashboard) : snapshot,
+      native.status === "fulfilled" ? "live" : "snapshot");
     return cached;
   }
 
