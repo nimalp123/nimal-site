@@ -99,7 +99,7 @@ export default function TokenMaxxing() {
             <p>Reported from <time dateTime={codexAccount.daily[0].date}>{codexAccount.daily[0].date}</time> through <time dateTime={codexAccount.daily.at(-1)?.date}>{codexAccount.daily.at(-1)?.date}</time>.</p>
             <details>
               <summary>Daily account tokens</summary>
-              <div className="tm-codex-scroll"><table>
+              <div className="tm-codex-scroll" role="region" aria-label="Daily Codex token history" tabIndex={0}><table>
                 <thead><tr><th scope="col">Provider date</th><th scope="col">Tokens</th></tr></thead>
                 <tbody>{codexAccount.daily.toReversed().map(({ date, tokens }) => <tr key={date}><th scope="row"><time dateTime={date}>{date}</time></th><td>{fullNumber.format(tokens)}</td></tr>)}</tbody>
               </table></div>

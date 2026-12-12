@@ -53,6 +53,7 @@
 .tm-page .tm-codex-account strong { font-size: 23px; font-variant-numeric: tabular-nums; }
 .tm-page .tm-codex-account summary { cursor: pointer; width: fit-content; font-size: 12px; padding: 9px 0; }
 .tm-page .tm-codex-scroll { max-height: 280px; overflow-y: auto; }
+.tm-page .tm-codex-account :is(summary,.tm-codex-scroll):focus-visible { outline: 2px solid var(--tm-lime); outline-offset: 2px; }
 .tm-page .tm-codex-scroll table { border-collapse: collapse; width: 100%; font: 11px/1.5 "IBM Plex Mono", monospace; }
 .tm-page .tm-codex-scroll :is(th,td) { border-bottom: 1px solid var(--tm-line); padding: 6px 4px; text-align: left; }
 .tm-page .tm-codex-scroll :is(th,td):last-child { text-align: right; }
