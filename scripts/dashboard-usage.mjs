@@ -3,6 +3,7 @@ import { USAGE_METRICS, USAGE_TIMEZONE, buildPublicUsage, validatePublicUsage } 
 export const DASHBOARD_USAGE_PATH = "data/dashboard-usage.json";
 const pacificDate = new Intl.DateTimeFormat("en-CA", { timeZone: USAGE_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 const dashboardAgents = new Set(["cursor", "grok-bot"]);
+const grokLongContextThreshold = 200_000;
 const publicModels = new Set([
   "claude-sonnet-5-5", "cursor-grok-4.6-xhigh-fast", "gemini-2.5-flash",
   "gpt-5-high", "gpt-5.6-luna-high", "grok-4.7-xhigh-fast", "jev-1.14.0",
@@ -57,11 +58,20 @@ export function validateDashboardUsage(input) {
     calendarDate(utcDate);
     if (!Array.isArray(rows)) invalid();
     const previousDate = new Date(Date.parse(utcDate) - 86_400_000).toISOString().slice(0, 10);
-    const clean = rows.map(({ date, id, model, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, totalTokens }) => {
+    const clean = rows.map(({ date, id, model, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, totalTokens, longContext }) => {
       if ((date !== previousDate && date !== utcDate) || !dashboardAgents.has(id) || !publicModels.has(model)) invalid();
       const parts = [inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens].map(count);
       if (parts.reduce((sum, value) => sum + value, 0) > count(totalTokens) || totalTokens === 0) invalid();
-      return { date, id, model, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, totalTokens };
+      const row = { date, id, model, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, totalTokens };
+      if (longContext !== undefined) {
+        const longInput = count(longContext?.inputTokens);
+        const longCacheRead = count(longContext?.cacheReadTokens);
+        const longOutput = count(longContext?.outputTokens);
+        if (id !== "grok-bot" || longInput + longCacheRead < grokLongContextThreshold ||
+            longInput > inputTokens + cacheCreationTokens || longCacheRead > cacheReadTokens || longOutput > outputTokens) invalid();
+        row.longContext = { inputTokens: longInput, cacheReadTokens: longCacheRead, outputTokens: longOutput };
+      }
+      return row;
     });
     if (new Set(clean.map((row) => `${row.date}/${row.id}/${row.model}`)).size !== clean.length) invalid();
     return { utcDate, rows: clean };
@@ -108,6 +118,13 @@ export function importDashboardUsage(exports, previous, importedAt = new Date().
       const group = rows.get(key) ?? { date, id, model, inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0, totalTokens: 0 };
       const metrics = { inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, totalTokens };
       for (const [name, value] of Object.entries(metrics)) group[name] = count(group[name] + value);
+      const uncachedInput = inputTokens + cacheCreationTokens;
+      if (id === "grok-bot" && uncachedInput + cacheReadTokens >= grokLongContextThreshold) {
+        const long = group.longContext ??= { inputTokens: 0, cacheReadTokens: 0, outputTokens: 0 };
+        long.inputTokens += uncachedInput;
+        long.cacheReadTokens += cacheReadTokens;
+        long.outputTokens += outputTokens;
+      }
       rows.set(key, group);
     }
     if (!current.size) invalid();
@@ -117,6 +134,26 @@ export function importDashboardUsage(exports, previous, importedAt = new Date().
     }
   }
   return validateDashboardUsage({ schemaVersion: 1, importedAt, days: [...days.values()] });
+}
+
+function dashboardPrice(row) {
+  const { id, model, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, totalTokens } = row;
+  const remainder = totalTokens - inputTokens - outputTokens - cacheCreationTokens - cacheReadTokens;
+  if (id === "grok-bot") {
+    // Apply Grok 4.7 xhigh as an estimate for every alias. Cache writes use the uncached input rate.
+    // Long-context rates double the standard token rates. Legacy exports have only standard-rate totals.
+    const long = row.longContext;
+    const fresh = inputTokens + cacheCreationTokens + (long?.inputTokens ?? 0);
+    const cached = cacheReadTokens + (long?.cacheReadTokens ?? 0);
+    const generated = outputTokens + (long?.outputTokens ?? 0);
+    return { totalCost: (2 * fresh + 0.5 * cached + 6 * generated) / 1e6, gap: remainder };
+  }
+  if (model === "claude-sonnet-5-5") {
+    // The export omits cache write duration, so only price the other token types.
+    return { totalCost: (2 * inputTokens + 0.1 * cacheReadTokens + 10 * outputTokens) / 1e6,
+      gap: remainder + cacheCreationTokens };
+  }
+  return { totalCost: 0, gap: totalTokens };
 }
 
 export function mergeDashboardUsage(base, input) {
@@ -140,11 +177,7 @@ export function mergeDashboardUsage(base, input) {
       }
       const agent = dailyAgents.get(key);
       if (!agent.models.includes(model)) agent.models.push(model);
-      // Sonnet 5.5 API rates are known for these token types. The export omits cache write duration.
-      // Cursor subscription status is not a model API rate.
-      const sonnet = id === "cursor" && model === "claude-sonnet-5-5";
-      const totalCost = sonnet ? (2 * row.inputTokens + 0.1 * row.cacheReadTokens + 10 * row.outputTokens) / 1e6 : 0;
-      const gap = sonnet ? row.totalTokens - row.inputTokens - row.cacheReadTokens - row.outputTokens : row.totalTokens;
+      const { totalCost, gap } = dashboardPrice(row);
       if (gap) unpricedModels.add(model);
       unpricedTokens += gap;
       for (const name of USAGE_METRICS) {

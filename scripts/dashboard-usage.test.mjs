@@ -43,10 +43,28 @@ test("dashboard totals preserve native prices and model attribution while tracki
   assert.deepEqual(snapshot.codexAccount, base.codexAccount);
   assert.deepEqual(snapshot.daily[1].codexModels, base.daily[0].codexModels);
   assert.equal(snapshot.totals.totalTokens, 3_001_141);
-  assert.equal(snapshot.totals.totalCost, 20.1);
-  assert.equal(snapshot.pricingGap.totalTokens, 1041);
-  assert.equal(snapshot.agents.find(({ id }) => id === "grok-bot").totalCost, 0);
+  assert.equal(snapshot.totals.totalCost.toFixed(6), "20.100060");
+  assert.equal(snapshot.pricingGap.totalTokens, 1006);
+  assert.equal(snapshot.agents.find(({ id }) => id === "grok-bot").totalCost, 0.00006);
   assert.equal(snapshot.agents.find(({ id }) => id === "cursor").cacheCreationTokens, 1000);
+});
+
+test("Grok Bot uses Grok 4.7 prices on whole requests at the long-context threshold", () => {
+  const base = buildPublicUsage({ daily: [{
+    date: "2026-12-08", inputTokens: 60, outputTokens: 40, totalTokens: 100, totalCost: 8,
+  }] });
+  const usage = importDashboardUsage([exported(
+    "2026-12-08T08:00:00.000Z,,,Cursor,grok-bot-cua,20000,30000,150000,600,200600,Included",
+    "2026-12-08T08:00:01.000Z,,,Cursor,grok-bot-cua,19999,30000,150000,601,200600,Included",
+  )]);
+  const row = usage.days[0].rows[0];
+  assert.deepEqual(row.longContext, { inputTokens: 50_000, cacheReadTokens: 150_000, outputTokens: 600 });
+  const grokCost = (data) => mergeDashboardUsage(base, data).agents.find(({ id }) => id === "grok-bot").totalCost;
+  assert.equal(grokCost(usage), 0.535804);
+  row.longContext.cacheReadTokens = row.cacheReadTokens + 1;
+  assert.throws(() => validateDashboardUsage(usage), /Invalid dashboard/);
+  delete row.longContext;
+  assert.equal(grokCost(usage), 0.357204);
 });
 
 test("the API keeps each valid feed when the other feed is temporarily unavailable", async () => {
