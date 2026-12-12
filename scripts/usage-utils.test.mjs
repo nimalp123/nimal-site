@@ -63,6 +63,29 @@ test("legacy daily rows and distinct per-agent rows are grouped and totals are r
   assert.deepEqual(validatePublicUsage(legacy), legacy);
 });
 
+test("Codex account buckets survive validation without changing ledger totals or exposing private data", () => {
+  const value = buildPublicUsage(raw(), {
+    generatedAt: time,
+    claudeCloud: true,
+    codexAccount: { observedAt: time, daily: [
+      { date: "2026-09-29", tokens: 200, thread: "private-thread" },
+      { date: "2026-09-28", tokens: 100 },
+    ] },
+  });
+  assert.equal(value.claudeCloud, true);
+  assert.deepEqual(value.totals, counts);
+  assert.deepEqual(value.codexAccount, { observedAt: time, totalTokens: 300, daily: [
+    { date: "2026-09-28", tokens: 100 }, { date: "2026-09-29", tokens: 200 },
+  ] });
+  assert.deepEqual(validatePublicUsage(value), value);
+  const badTotal = structuredClone(value);
+  badTotal.codexAccount.totalTokens++;
+  assert.throws(() => validatePublicUsage(badTotal), /Invalid usage data/);
+  const duplicateDay = structuredClone(value);
+  duplicateDay.codexAccount.daily.push(duplicateDay.codexAccount.daily[0]);
+  assert.throws(() => validatePublicUsage(duplicateDay), /Invalid usage data/);
+});
+
 test("models are sorted, deduplicated, attributed to their specific agents, and merged across days without mutating input", () => {
   const combined = Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, value * 2]));
   const input = { daily: [

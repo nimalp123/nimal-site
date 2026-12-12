@@ -14,6 +14,12 @@ export type UsageSnapshot = {
   generatedAt: string;
   timezone: string;
   source: { tool: string; version: string; scope: string };
+  claudeCloud?: true;
+  codexAccount?: {
+    observedAt: string;
+    totalTokens: number;
+    daily: { date: string; tokens: number }[];
+  };
   coverage: { from: string; through: string };
   pricingGap: { modelCount: number; totalTokens: number };
   totals: UsageMetrics;

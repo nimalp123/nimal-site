@@ -2,9 +2,13 @@
 import { spawnSync } from "node:child_process";
 import { readFile, mkdir, writeFile, rename } from "node:fs/promises";
 import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   buildPublicUsage, serializeUsage, publishPublicUsage, USAGE_VERSION, USAGE_TIMEZONE,
 } from "./usage-utils.mjs";
+import { collectCloudUsage } from "./cloud-usage.mjs";
+
+const cloudCache = fileURLToPath(new URL("../local-data/usage-cloud", import.meta.url));
 
 function options(argv) {
   const result = {};
@@ -41,6 +45,7 @@ function githubApi(endpoint, { method, body }) {
 
 async function main() {
   const config = options(process.argv.slice(2));
+  const cloud = config.input ? {} : await collectCloudUsage(cloudCache);
   let raw;
   if (config.input) {
     try { raw = await readFile(config.input, "utf8"); }
@@ -48,14 +53,17 @@ async function main() {
   } else {
     const result = spawnSync("npx", [
       "--yes", `ccusage@${USAGE_VERSION}`, "daily", "--json", "--by-agent", "--timezone", USAGE_TIMEZONE,
-    ], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 180_000 });
+    ], {
+      encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 180_000,
+      env: cloud.claude ? { ...process.env, CLAUDE_CONFIG_DIR: cloud.claude } : process.env,
+    });
     if (result.status !== 0) throw new Error("Local usage collection failed");
     raw = result.stdout;
   }
   let input;
   try { input = JSON.parse(raw); }
   catch { throw new Error("Usage input was not valid JSON"); }
-  const snapshot = buildPublicUsage(input);
+  const snapshot = buildPublicUsage(input, { claudeCloud: Boolean(cloud.claude), codexAccount: cloud.codexAccount });
   if (config.output) {
     await mkdir(dirname(config.output), { recursive: true });
     const temporary = `${config.output}.tmp-${process.pid}`;

@@ -52,7 +52,7 @@ export default function TokenMaxxingHero({ snapshot, refreshError = false, onRet
         </div>
 
         <figure className={`tm-compute-art${motionPaused ? " tm-compute-art-paused" : ""}`}>
-          <span className="tm-compute-coordinate" aria-hidden="true">LOCAL → AGGREGATED</span>
+          <span className="tm-compute-coordinate" aria-hidden="true">{snapshot.claudeCloud ? "LOCAL + CLOUD" : "LOCAL → AGGREGATED"}</span>
           <span className="tm-compute-cross tm-compute-cross-one" aria-hidden="true">+</span>
           <img src="/images/token-compute.webp" alt="" width="1000" height="1000" className="tm-compute-sculpture" fetchPriority="high" />
           <span className="tm-compute-cross tm-compute-cross-two" aria-hidden="true">+</span>

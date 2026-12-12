@@ -60,6 +60,7 @@ export default function TokenMaxxing() {
 
   const activeAgents = snapshot.agents.filter((agent) => agent.totalTokens > 0).sort((a, b) => b.totalCost - a.totalCost);
   const total = snapshot.totals;
+  const codexAccount = snapshot.codexAccount;
   const synced = new Intl.DateTimeFormat("en-US", { timeZone: snapshot.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(snapshot.generatedAt));
   const tokenShare = (value: number) => total.totalTokens > 0 ? value / total.totalTokens * 100 : 0;
   const shareLabel = (value: number) => {
@@ -88,9 +89,27 @@ export default function TokenMaxxing() {
           </section>
         </div>
 
+        {codexAccount && <section className="tm-codex-account" aria-labelledby="tm-codex-account-title">
+          <div>
+            <h2 id="tm-codex-account-title">Codex account activity</h2>
+            <p>OpenAI reports one daily token count across the signed-in account. It can include cloud and local activity. These totals overlap with the MacBook ledger, so they have their own view.</p>
+          </div>
+          <div>
+            <strong>{fullNumber.format(codexAccount.totalTokens)} tokens</strong>
+            <p>Reported from <time dateTime={codexAccount.daily[0].date}>{codexAccount.daily[0].date}</time> through <time dateTime={codexAccount.daily.at(-1)?.date}>{codexAccount.daily.at(-1)?.date}</time>.</p>
+            <details>
+              <summary>Daily account tokens</summary>
+              <div className="tm-codex-scroll"><table>
+                <thead><tr><th scope="col">Provider date</th><th scope="col">Tokens</th></tr></thead>
+                <tbody>{codexAccount.daily.toReversed().map(({ date, tokens }) => <tr key={date}><th scope="row"><time dateTime={date}>{date}</time></th><td>{fullNumber.format(tokens)}</td></tr>)}</tbody>
+              </table></div>
+            </details>
+          </div>
+        </section>}
+
         <section className="tm-source" aria-labelledby="tm-source-title">
           <div><span className="tm-kicker">04 / THE FINE PRINT</span><h2 id="tm-source-title">Real logs.<br /><i>Clear scope.</i></h2></div>
-          <div className="tm-source-copy"><p>Aggregated local CLI usage from my MacBook, collected with <strong>ccusage</strong>. The ledger updates as new snapshots arrive from the Mac.</p><p>Dollar figures use recorded usage and API pricing; actual plan charges can differ. Tokens include input, output, cache creation, cache reads, and other reported usage.</p>{snapshot.pricingGap.totalTokens > 0 && <p className="tm-pricing-gap">{compact(snapshot.pricingGap.totalTokens)} tracked tokens across {snapshot.pricingGap.modelCount} unpriced models contribute $0 to the estimate. The dollar total is incomplete.</p>}<div className="tm-source-meta"><span>LAST SYNCED <time dateTime={snapshot.generatedAt}>{synced}</time></span><span>TIMEZONE / PACIFIC</span></div></div>
+          <div className="tm-source-copy"><p>The ledger combines MacBook CLI logs{snapshot.claudeCloud && " and available Claude Code Cloud transcripts"} with <strong>ccusage</strong>.{snapshot.claudeCloud && " Older cloud turns can be missing from retained transcripts."}</p><p>Dollar figures estimate the API value of recorded usage. Tokens include input, output, cache creation, cache reads, and other reported usage.</p>{snapshot.pricingGap.totalTokens > 0 && <p className="tm-pricing-gap">{compact(snapshot.pricingGap.totalTokens)} tracked tokens across {snapshot.pricingGap.modelCount} unpriced models contribute $0 to the estimate. The dollar total is incomplete.</p>}<div className="tm-source-meta"><span>LAST SYNCED <time dateTime={snapshot.generatedAt}>{synced}</time></span><span>TIMEZONE / PACIFIC</span></div></div>
         </section>
       </main>
     </PageFrame>

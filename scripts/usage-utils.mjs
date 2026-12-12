@@ -1,6 +1,7 @@
 export const USAGE_VERSION = "20.0.26";
 export const USAGE_TIMEZONE = "America/Los_Angeles";
 export const USAGE_SCOPE = "Local CLI usage on Nimal’s MacBook";
+const CLOUD_USAGE_SCOPE = "Local CLI and recorded Claude Code Cloud usage";
 export const PUBLIC_USAGE_REPO = "nimalp123/nimalp123";
 export const PUBLIC_USAGE_PATH = "data/token-usage.json";
 
@@ -35,6 +36,16 @@ function timestamp(value) {
   const parsed = new Date(value);
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString() !== value) invalid();
   return value;
+}
+
+export function sanitizeCodexAccount(value) {
+  const observedAt = timestamp(value?.observedAt);
+  if (!Array.isArray(value.daily) || !value.daily.length || value.daily.length > 3660) invalid();
+  const daily = value.daily.map((row) => ({ date: date(row?.date), tokens: number(row?.tokens) }))
+    .sort((first, second) => first.date.localeCompare(second.date));
+  if (new Set(daily.map((row) => row.date)).size !== daily.length) invalid();
+  const totalTokens = number(daily.reduce((total, row) => total + row.tokens, 0));
+  return { observedAt, totalTokens, daily };
 }
 
 function metrics(value) {
@@ -124,6 +135,8 @@ function unpricedTokens(row, unpriced) {
 export function buildPublicUsage(input, {
   generatedAt = new Date().toISOString(),
   version = USAGE_VERSION,
+  claudeCloud = false,
+  codexAccount,
 } = {}) {
   if (!input || !Array.isArray(input.daily) || input.daily.length === 0 ||
       typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) invalid();
@@ -177,7 +190,9 @@ export function buildPublicUsage(input, {
     schemaVersion: 1,
     generatedAt,
     timezone: USAGE_TIMEZONE,
-    source: { tool: "ccusage", version, scope: USAGE_SCOPE },
+    source: { tool: "ccusage", version, scope: claudeCloud ? CLOUD_USAGE_SCOPE : USAGE_SCOPE },
+    ...(claudeCloud ? { claudeCloud: true } : {}),
+    ...(codexAccount ? { codexAccount: sanitizeCodexAccount(codexAccount) } : {}),
     coverage: { from: daily[0].date, through: daily.at(-1).date },
     pricingGap: { modelCount: unpriced.size, totalTokens: gapTokens },
     totals,
@@ -189,7 +204,8 @@ export function buildPublicUsage(input, {
 /** Revalidate public snapshots and reconstruct them instead of forwarding unknown fields. */
 export function validatePublicUsage(input) {
   if (!input || input.schemaVersion !== 1 || input.timezone !== USAGE_TIMEZONE ||
-      input.source?.tool !== "ccusage" || !Array.isArray(input.agents)) invalid();
+      input.source?.tool !== "ccusage" || !Array.isArray(input.agents) ||
+      (input.claudeCloud !== undefined && input.claudeCloud !== true)) invalid();
   const output = buildPublicUsage({
     // Public snapshots only authorize `models`; raw collector fields or extra
     // metadata added to a snapshot must not become another source of labels.
@@ -206,7 +222,11 @@ export function validatePublicUsage(input) {
       };
     }) : undefined,
     totals: input.totals,
-  }, { generatedAt: input.generatedAt, version: input.source.version });
+  }, {
+    generatedAt: input.generatedAt, version: input.source.version, claudeCloud: input.claudeCloud,
+    codexAccount: input.codexAccount === undefined ? undefined : sanitizeCodexAccount(input.codexAccount),
+  });
+  if (input.codexAccount && input.codexAccount.totalTokens !== output.codexAccount.totalTokens) invalid();
   equalMetrics(output.totals, metrics(input.totals));
   if (input.coverage?.from !== output.coverage.from || input.coverage?.through !== output.coverage.through) invalid();
   const providedAgents = new Map();

@@ -85,7 +85,11 @@ The production page can restore a saved seat from the previous `feud-night-nimz.
 
 The separate `/tokenmaxxing` HTML entry shares fonts and design tokens with the portfolio. A small footer link is its only mention on the main page. Its daily heatmap and tool-level totals use `America/Los_Angeles` date grouping.
 
-`npm run sync:usage` runs pinned `ccusage@20.0.26` against this MacBook's local CLI logs and creates the fallback aggregate in `server/token-usage.snapshot.json`. Only allowlisted dates, numeric usage totals, and approved agent identifiers survive sanitization. Model identifiers, projects, session details, prompts, filesystem paths, credentials, and raw exports are excluded. Cost figures are API-equivalent usage estimates and unknown-pricing gaps remain visible.
+`npm run sync:usage` runs pinned `ccusage@20.0.26` and creates the fallback aggregate in `server/token-usage.snapshot.json`. It combines local logs with dated usage from the signed-in Claude Code CLI's hosted transcript reader. `ccusage` deduplicates usage shared by the cloud transcript and local copies, and applies the same API pricing to both. Claude can omit earlier messages after compaction. The updater retains usage it already collected under ignored `local-data/usage-cloud/`.
+
+The signed-in Codex app server supplies daily account token activity through `account/usage/read`. The page displays those counts on the provider's dates. This account-wide view overlaps local Codex logs and has no daily cloud-only attribution or compatible API cost estimate, so it sits outside the ledger totals. Unavailable provider reads reuse saved usage and log a short diagnostic. The collectors use the two local CLIs' existing sign-ins.
+
+Only dates, numeric totals, allowlisted coverage fields, and approved agent or model identifiers reach the public snapshot. The collector keeps Claude usage metadata for local deduplication. Prompts, responses, project names, credentials, and session identifiers stay outside the public data. API-equivalent cost estimates show any unknown-pricing gaps.
 
 `npm run publish:usage` publishes only `data/token-usage.json` in the existing public `nimalp123/nimalp123` profile repository using the GitHub CLI's existing authentication. It verifies the repository is public and skips unchanged usage. The profile README stays independent. This data file doesn't trigger a website deployment or the profile's shared-asset workflow.
 
