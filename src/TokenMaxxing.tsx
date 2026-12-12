@@ -3,6 +3,7 @@ import type { UsageMetrics as Metrics } from "./tokenmaxxing-types";
 import useUsageSnapshot from "./useUsageSnapshot";
 import TokenMaxxingHero from "./TokenMaxxingHero";
 import TokenUsageHeatmap from "./TokenUsageHeatmap";
+import CodexUsage from "./CodexUsage";
 import { Arrow, Spark } from "./icons";
 import "./tokenmaxxing.css";
 
@@ -60,7 +61,6 @@ export default function TokenMaxxing() {
 
   const activeAgents = snapshot.agents.filter((agent) => agent.totalTokens > 0).sort((a, b) => b.totalCost - a.totalCost);
   const total = snapshot.totals;
-  const codexAccount = snapshot.codexAccount;
   const synced = new Intl.DateTimeFormat("en-US", { timeZone: snapshot.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(snapshot.generatedAt));
   const tokenShare = (value: number) => total.totalTokens > 0 ? value / total.totalTokens * 100 : 0;
   const shareLabel = (value: number) => {
@@ -89,23 +89,7 @@ export default function TokenMaxxing() {
           </section>
         </div>
 
-        {codexAccount && <section className="tm-codex-account" id="codex-account" aria-labelledby="tm-codex-account-title">
-          <div>
-            <h2 id="tm-codex-account-title">Codex account activity</h2>
-            <p>OpenAI reports daily account totals across local and cloud activity. These counts overlap with the ledger and lack the model and token breakdown needed to price cloud sessions.</p>
-          </div>
-          <div>
-            <strong>{fullNumber.format(codexAccount.totalTokens)} tokens</strong>
-            <p>Reported from <time dateTime={codexAccount.daily[0].date}>{codexAccount.daily[0].date}</time> through <time dateTime={codexAccount.daily.at(-1)?.date}>{codexAccount.daily.at(-1)?.date}</time>.</p>
-            <details>
-              <summary>Daily account tokens</summary>
-              <div className="tm-codex-scroll" role="region" aria-label="Daily Codex token history" tabIndex={0}><table>
-                <thead><tr><th scope="col">Provider date</th><th scope="col">Tokens</th></tr></thead>
-                <tbody>{codexAccount.daily.toReversed().map(({ date, tokens }) => <tr key={date}><th scope="row"><time dateTime={date}>{date}</time></th><td>{fullNumber.format(tokens)}</td></tr>)}</tbody>
-              </table></div>
-            </details>
-          </div>
-        </section>}
+        <CodexUsage account={snapshot.codexAccount} daily={snapshot.daily} />
 
         <section className="tm-source" aria-labelledby="tm-source-title">
           <div><span className="tm-kicker">04 / THE FINE PRINT</span><h2 id="tm-source-title">Real logs.<br /><i>Clear scope.</i></h2></div>

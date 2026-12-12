@@ -13,6 +13,8 @@ export const USAGE_METRICS = [
   "totalTokens", "totalCost",
 ];
 const components = USAGE_METRICS.slice(0, 4);
+const codexSpeeds = new Set(["standard", "fast", "ultrafast", "flex", "batch", "unknown"]);
+const accountModels = /^(?:gpt-[0-9][a-z0-9.-]{0,79}|other)$/;
 
 function invalid() {
   throw new Error("Invalid usage data");
@@ -45,7 +47,89 @@ export function sanitizeCodexAccount(value) {
     .sort((first, second) => first.date.localeCompare(second.date));
   if (new Set(daily.map((row) => row.date)).size !== daily.length) invalid();
   const totalTokens = number(daily.reduce((total, row) => total + row.tokens, 0));
-  return { observedAt, totalTokens, daily };
+  const modelActivity = value.modelActivity === undefined ? undefined : sanitizeCodexModelActivity(value.modelActivity);
+  return { observedAt, totalTokens, daily, ...(modelActivity ? { modelActivity } : {}) };
+}
+
+function sanitizeCodexModelActivity(daily) {
+  if (!Array.isArray(daily) || daily.length > 30) invalid();
+  const result = daily.map((row) => {
+    const day = date(row?.date);
+    if (!Array.isArray(row.models) || !row.models.length || row.models.length > 100) invalid();
+    const models = row.models.map((item) => {
+      const { model, speed, share } = item ?? {};
+      if (typeof model !== "string" || !accountModels.test(model) || !codexSpeeds.has(speed) ||
+          number(share, true) <= 0 || share > 100) invalid();
+      return { model, speed, share };
+    });
+    if (new Set(models.map(({ model, speed }) => `${model}:${speed}`)).size !== models.length ||
+        Math.abs(models.reduce((sum, model) => sum + model.share, 0) - 100) > 0.01) invalid();
+    models.sort((a, b) => b.share - a.share || a.model.localeCompare(b.model) || a.speed.localeCompare(b.speed));
+    return { date: day, models };
+  }).sort((a, b) => a.date.localeCompare(b.date));
+  if (new Set(result.map((row) => row.date)).size !== result.length) invalid();
+  return result;
+}
+
+export function collectCodexModelActivity(value) {
+  if (value?.units !== "percent" || !Array.isArray(value.data) || value.data.length > 30) invalid();
+  const result = [];
+  for (const day of value.data) {
+    if (!Array.isArray(day?.models)) invalid();
+    const rows = new Map();
+    for (const item of day.models) {
+      const amount = number(item?.credits, true);
+      if (amount === 0) continue;
+      const model = typeof item.model === "string" && accountModels.test(item.model) ? item.model : "other";
+      const speed = codexSpeeds.has(item.speed) ? item.speed : "unknown";
+      const key = `${model}:${speed}`;
+      const prior = rows.get(key)?.amount ?? 0;
+      rows.set(key, { model, speed, amount: prior + amount });
+    }
+    if (!rows.size) continue;
+    const total = [...rows.values()].reduce((sum, row) => sum + row.amount, 0);
+    const models = [...rows.values()].map(({ model, speed, amount }) => ({
+      model, speed, share: Number((amount / total * 100).toFixed(6)),
+    })).filter(({ share }) => share > 0);
+    result.push({ date: day.date, models });
+  }
+  return sanitizeCodexModelActivity(result);
+}
+
+function sanitizeRecordedCodexModels(value, totals) {
+  if (!Array.isArray(value) || value.length > 100) invalid();
+  const models = value.map((item) => {
+    const { model, tokens, estimatedCost, speeds } = item ?? {};
+    if (modelNames([model]).length !== 1 || !Array.isArray(speeds)) invalid();
+    const grouped = speeds.map((entry) => {
+      const { speed, tokens } = entry ?? {};
+      if (!codexSpeeds.has(speed)) invalid();
+      return { speed, tokens: number(tokens) };
+    }).sort((a, b) => a.speed.localeCompare(b.speed));
+    if (new Set(grouped.map(({ speed }) => speed)).size !== grouped.length ||
+        grouped.reduce((sum, entry) => sum + entry.tokens, 0) > number(tokens)) invalid();
+    return { model, tokens, estimatedCost: number(estimatedCost, true), speeds: grouped };
+  }).sort((a, b) => b.tokens - a.tokens || a.model.localeCompare(b.model));
+  const estimatedCost = models.reduce((sum, model) => sum + model.estimatedCost, 0);
+  if (new Set(models.map(({ model }) => model)).size !== models.length ||
+      models.reduce((sum, model) => sum + model.tokens, 0) > totals.totalTokens ||
+      estimatedCost - totals.totalCost > Math.max(1e-7, totals.totalCost * 1e-10)) invalid();
+  return models;
+}
+
+function recordedCodexModels(entry, totals) {
+  if (!Array.isArray(entry.modelBreakdowns)) return;
+  const tokens = (row) => components.reduce((sum, key) => sum + number(row[key] ?? 0), 0);
+  return sanitizeRecordedCodexModels(entry.modelBreakdowns.map((model) => {
+    if (!model || (model.tierBreakdowns !== undefined && !Array.isArray(model.tierBreakdowns))) invalid();
+    return {
+      model: model.modelName, tokens: tokens(model), estimatedCost: model.cost,
+      speeds: (model.tierBreakdowns ?? []).map((tier) => {
+        if (!tier) invalid();
+        return { speed: codexSpeeds.has(tier.tier) ? tier.tier : "unknown", tokens: tokens(tier) };
+      }),
+    };
+  }), totals);
 }
 
 function metrics(value) {
@@ -151,6 +235,7 @@ export function buildPublicUsage(input, {
     const day = date(row.period ?? row.date);
     const counts = metrics(row);
     const grouped = new Map();
+    let codexModels;
     const hasAgents = Array.isArray(row.agents) && row.agents.length > 0;
     if (row.agents !== undefined && !Array.isArray(row.agents)) invalid();
     if (hasAgents) {
@@ -158,11 +243,15 @@ export function buildPublicUsage(input, {
       for (const entry of row.agents) {
         const values = metrics(entry);
         add(sum, values);
-        mergeAgent(grouped, agentId(entry.agent ?? entry.id), values, recordedModels(entry));
+        const id = agentId(entry.agent ?? entry.id);
+        if (id === "codex") codexModels = recordedCodexModels(entry, values);
+        mergeAgent(grouped, id, values, recordedModels(entry));
       }
       equalMetrics(counts, sum);
     } else {
-      mergeAgent(grouped, agentId(row.agent ?? "claude"), counts, recordedModels(row));
+      const id = agentId(row.agent ?? "claude");
+      if (id === "codex") codexModels = recordedCodexModels(row, counts);
+      mergeAgent(grouped, id, counts, recordedModels(row));
     }
     const rawAgent = typeof row.agent === "string" ? row.agent : "claude";
     const aggregate = hasAgents || rawAgent === "all";
@@ -174,6 +263,11 @@ export function buildPublicUsage(input, {
     target.aggregate ||= aggregate;
     add(target.counts, counts);
     for (const [id, values] of grouped) mergeAgent(target.agents, id, values);
+    if (row.codexModels !== undefined || codexModels !== undefined) {
+      const codex = grouped.get("codex");
+      if (!codex) invalid();
+      target.codexModels = row.codexModels === undefined ? codexModels : sanitizeRecordedCodexModels(row.codexModels, codex);
+    }
     gapTokens = number(gapTokens + unpricedTokens(row, unpriced));
   }
   const totals = zero();
@@ -181,7 +275,8 @@ export function buildPublicUsage(input, {
   const daily = [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, values]) => {
     add(totals, values.counts);
     for (const [id, counts] of values.agents) mergeAgent(allAgents, id, counts);
-    return { date: day, ...values.counts, agents: sortedAgents(values.agents) };
+    return { date: day, ...values.counts, agents: sortedAgents(values.agents),
+      ...(values.codexModels === undefined ? {} : { codexModels: values.codexModels }) };
   });
   if (input.totals && USAGE_METRICS.every((key) => input.totals[key] !== undefined)) {
     equalMetrics(totals, metrics(input.totals));
@@ -207,13 +302,13 @@ export function validatePublicUsage(input) {
       input.source?.tool !== "ccusage" || !Array.isArray(input.agents) ||
       (input.claudeCloud !== undefined && input.claudeCloud !== true)) invalid();
   const output = buildPublicUsage({
-    // Public snapshots only authorize `models`; raw collector fields or extra
-    // metadata added to a snapshot must not become another source of labels.
+    // Raw collector fields cannot become public labels through validation.
     daily: Array.isArray(input.daily) ? input.daily.map((row) => {
       if (!row || typeof row !== "object" || !Array.isArray(row.agents)) invalid();
       return {
         date: row.date,
         ...metrics(row),
+        ...(row.codexModels === undefined ? {} : { codexModels: row.codexModels }),
         agents: row.agents.map((entry) => {
           if (!entry || typeof entry !== "object" || !agents.has(entry.id)) invalid();
           const models = modelNames(entry.models);

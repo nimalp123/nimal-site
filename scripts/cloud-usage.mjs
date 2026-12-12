@@ -4,7 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
-import { sanitizeCodexAccount } from "./usage-utils.mjs";
+import { collectCodexModelActivity, sanitizeCodexAccount } from "./usage-utils.mjs";
 
 const tokenFields = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"];
 const cacheFields = ["ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens"];
@@ -196,6 +196,31 @@ async function syncClaude(directory) {
   return join(directory, "claude");
 }
 
+async function readCodexModelActivity(cli) {
+  const { result } = await cli.request((id) => ({
+    id, method: "getAuthStatus", params: { includeToken: true, refreshToken: false },
+  }));
+  const token = result?.authToken;
+  if (result?.authMethod !== "chatgpt" || typeof token !== "string" || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) {
+    throw new Error("Codex dashboard authentication unavailable");
+  }
+  const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url"));
+  const account = claims["https://api.openai.com/auth"]?.chatgpt_account_id;
+  if (typeof account !== "string" || !isId(account)) throw new Error("Codex dashboard account unavailable");
+  const day = new Date();
+  const url = new URL("https://chatgpt.com/backend-api/wham/usage/daily-token-usage-breakdown");
+  url.searchParams.set("end_date", day.toISOString().slice(0, 10));
+  day.setUTCDate(day.getUTCDate() - 29);
+  url.searchParams.set("start_date", day.toISOString().slice(0, 10));
+  url.searchParams.set("group_by", "day");
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}`, "ChatGPT-Account-Id": account },
+    redirect: "error", signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error("Codex dashboard usage unavailable");
+  return collectCodexModelActivity(await response.json());
+}
+
 async function syncCodex(directory) {
   const cachePath = join(directory, "codex.json");
   const previous = await readCache(cachePath);
@@ -210,11 +235,17 @@ async function syncCodex(directory) {
     if (initialized.error) throw new Error("Codex usage client failed");
     cli.notify({ method: "initialized" });
     const { result } = await cli.request((id) => ({ id, method: "account/usage/read" }));
+    const modelActivity = await readCodexModelActivity(cli).catch(() => {
+      console.warn("Codex model activity was unavailable. Keeping usage already collected.");
+      return previous?.modelActivity;
+    });
     const fresh = sanitizeCodexAccount({
       observedAt: new Date().toISOString(),
       daily: result?.dailyUsageBuckets?.map(({ startDate, tokens }) => ({ date: startDate, tokens })),
+      modelActivity,
     });
-    if (JSON.stringify(previous?.daily) === JSON.stringify(fresh.daily)) return previous;
+    if (JSON.stringify(previous?.daily) === JSON.stringify(fresh.daily) &&
+        JSON.stringify(previous?.modelActivity) === JSON.stringify(fresh.modelActivity)) return previous;
     await savePrivate(cachePath, JSON.stringify(fresh));
     return fresh;
   } catch {

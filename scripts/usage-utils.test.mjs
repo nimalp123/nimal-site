@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  buildPublicUsage, validatePublicUsage, sameUsage, publishPublicUsage,
+  buildPublicUsage, collectCodexModelActivity, validatePublicUsage, sameUsage, publishPublicUsage,
   PUBLIC_USAGE_REPO, PUBLIC_USAGE_PATH,
 } from "./usage-utils.mjs";
 
@@ -84,6 +84,39 @@ test("Codex account buckets survive validation without changing ledger totals or
   const duplicateDay = structuredClone(value);
   duplicateDay.codexAccount.daily.push(duplicateDay.codexAccount.daily[0]);
   assert.throws(() => validatePublicUsage(duplicateDay), /Invalid usage data/);
+});
+
+test("Codex account model shares stay relative and recorded Fast and Ultrafast tokens stay exact", () => {
+  const providerData = { units: "percent", data: [{ date: "2026-09-29", models: [
+    { model: "gpt-6.2-astra", speed: "fast", credits: 37, session: "private-session" },
+    { model: "gpt-6.2-astra", speed: "ultrafast", credits: 3 },
+    { model: "/private/path", speed: "ultra", credits: 10 },
+  ] }] };
+  const modelActivity = collectCodexModelActivity(providerData);
+  assert.deepEqual(modelActivity[0].models, [
+    { model: "gpt-6.2-astra", speed: "fast", share: 74 },
+    { model: "other", speed: "unknown", share: 20 },
+    { model: "gpt-6.2-astra", speed: "ultrafast", share: 6 },
+  ]);
+  assert.throws(() => collectCodexModelActivity({ ...providerData, units: "tokens" }), /Invalid usage data/);
+  const input = raw();
+  input.daily[0].agents[0].modelBreakdowns = [{ ...breakdown, modelName: "gpt-6.2-astra", cost: 0.25, tierBreakdowns: [
+    { tier: "ultrafast", inputTokens: 10, cacheReadTokens: 5 },
+    { tier: "fast", inputTokens: 5, cacheReadTokens: 15, session: "private-session" },
+  ] }];
+  const snapshot = buildPublicUsage(input, {
+    generatedAt: time,
+    codexAccount: { observedAt: time, daily: [{ date: "2026-09-29", tokens: 1000 }], modelActivity },
+  });
+  assert.deepEqual(snapshot.totals, counts);
+  assert.deepEqual(snapshot.daily[0].codexModels, [{ model: "gpt-6.2-astra", tokens: 38, estimatedCost: 0.25, speeds: [
+    { speed: "fast", tokens: 20 }, { speed: "ultrafast", tokens: 15 },
+  ] }]);
+  assert.deepEqual(validatePublicUsage(snapshot), snapshot);
+  assert.equal(JSON.stringify(snapshot).includes("private"), false);
+  const invalidModelTotal = structuredClone(snapshot);
+  invalidModelTotal.daily[0].codexModels[0].speeds[0].tokens = 1000;
+  assert.throws(() => validatePublicUsage(invalidModelTotal), /Invalid usage data/);
 });
 
 test("models are sorted, deduplicated, attributed to their specific agents, and merged across days without mutating input", () => {

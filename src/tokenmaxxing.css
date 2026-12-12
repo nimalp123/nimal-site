@@ -54,9 +54,19 @@
 .tm-page .tm-codex-account summary { cursor: pointer; width: fit-content; font-size: 12px; padding: 9px 0; }
 .tm-page .tm-codex-scroll { max-height: 280px; overflow-y: auto; }
 .tm-page .tm-codex-account :is(summary,.tm-codex-scroll):focus-visible { outline: 2px solid var(--tm-lime); outline-offset: 2px; }
-.tm-page .tm-codex-scroll table { border-collapse: collapse; width: 100%; font: 11px/1.5 "IBM Plex Mono", monospace; }
-.tm-page .tm-codex-scroll :is(th,td) { border-bottom: 1px solid var(--tm-line); padding: 6px 4px; text-align: left; }
-.tm-page .tm-codex-scroll :is(th,td):last-child { text-align: right; }
+.tm-page .tm-codex-account table { border-collapse: collapse; width: 100%; font: 11px/1.5 "IBM Plex Mono", monospace; }
+.tm-page .tm-codex-account :is(th,td) { border-bottom: 1px solid var(--tm-line); padding: 8px 4px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.tm-page .tm-codex-account :is(th,td):last-child { text-align: right; }
+.tm-page .tm-codex-breakdown { grid-column: 1 / -1; border-top: 1px solid var(--tm-line); padding-top: 22px; }
+.tm-page .tm-codex-heading { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
+.tm-page .tm-codex-heading h3 { font: 600 20px/1.3 "Syne", sans-serif; }
+.tm-page .tm-codex-heading label { color: var(--tm-muted); font: 11px/1.5 "IBM Plex Mono", monospace; }
+.tm-page .tm-codex-heading select { margin-left: 8px; padding: 7px; color: var(--tm-text); background: var(--tm-bg); border: 1px solid var(--tm-line); border-radius: 4px; color-scheme: dark; }
+.tm-page .tm-codex-heading select:focus-visible { outline: 2px solid var(--tm-lime); }
+.tm-page .tm-codex-model-tables { display: grid; grid-template-columns: 1fr 1.35fr; gap: 24px 65px; }
+.tm-page .tm-codex-model-tables > div { min-width: 0; }
+.tm-page .tm-codex-model-tables h4 { font-size: 13px; }
+.tm-page .tm-codex-model-speeds { list-style: none; padding: 0; margin: 4px 0 0; color: var(--tm-muted); font-weight: 400; }
 .tm-page .tm-source h2 { font: 600 clamp(30px, 3vw, 44px)/1.12 "Syne", sans-serif; letter-spacing: -.045em; margin-top: 13px; }
 .tm-page .tm-source h2 i { font-family: Georgia, "Times New Roman", serif; color: var(--tm-muted); font-weight: 400; }
 .tm-page .tm-source-copy { padding-top: 3px; }
@@ -92,6 +102,7 @@
   .tm-page .tm-agent-heading-label { text-align: right; }
   .tm-page .tm-source { grid-template-columns: 1fr; gap: 25px; }
   .tm-page .tm-codex-account { grid-template-columns: 1fr; }
+  .tm-page .tm-codex-model-tables { grid-template-columns: 1fr; }
   .tm-page .tm-source h2 br { display: none; }
 }
 @media (max-width: 600px) {

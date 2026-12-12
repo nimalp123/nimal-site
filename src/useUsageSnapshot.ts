@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { UsageMetrics as Metrics, UsageAgent as Agent, UsageSnapshot } from "./tokenmaxxing-types";
+import type { UsageMetrics as Metrics, UsageAgent as Agent, CodexRecordedModel, UsageSnapshot } from "./tokenmaxxing-types";
 
 const metricKeys: (keyof Metrics)[] = ["inputTokens", "outputTokens", "cacheCreationTokens", "cacheReadTokens", "totalTokens", "totalCost"];
 const agentNames = { claude: true, codex: true, antigravity: true, grok: true, hermes: true, kimi: true, opencode: true, other: true };
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const speeds = new Set(["standard", "fast", "ultrafast", "flex", "batch", "unknown"]);
+const validCount = (value: number) => Number.isSafeInteger(value) && value >= 0;
 
 function validMetrics(value: unknown): value is Metrics {
   return typeof value === "object" && value !== null && metricKeys.every((key) => {
@@ -22,10 +24,21 @@ function validAgents(value: unknown): value is Agent[] {
 }
 
 function validCodexAccount(account: UsageSnapshot["codexAccount"]) {
-  return account === undefined || Boolean(account && Number.isFinite(Date.parse(account.observedAt)) &&
-    Number.isSafeInteger(account.totalTokens) && account.totalTokens >= 0 &&
-    Array.isArray(account.daily) && account.daily.length > 0 && account.daily.every((row) =>
-      row && datePattern.test(row.date) && Number.isSafeInteger(row.tokens) && row.tokens >= 0));
+  if (account === undefined) return true;
+  if (!account || !Number.isFinite(Date.parse(account.observedAt)) || !validCount(account.totalTokens) ||
+      !Array.isArray(account.daily) || !account.daily.length || !account.daily.every((row) =>
+        row && datePattern.test(row.date) && validCount(row.tokens))) return false;
+  const activity = account.modelActivity;
+  return activity === undefined || (Array.isArray(activity) && activity.every((day) =>
+    day && datePattern.test(day.date) && Array.isArray(day.models) && day.models.every((row) =>
+      row && typeof row.model === "string" && speeds.has(row.speed) && Number.isFinite(row.share) && row.share > 0 && row.share <= 100)));
+}
+
+function validCodexModels(models?: CodexRecordedModel[]) {
+  return models === undefined || (Array.isArray(models) && models.every((row) =>
+    row && typeof row.model === "string" && validCount(row.tokens) &&
+    Number.isFinite(row.estimatedCost) && row.estimatedCost >= 0 && Array.isArray(row.speeds) &&
+    row.speeds.every((entry) => entry && speeds.has(entry.speed) && validCount(entry.tokens))));
 }
 
 function readSnapshot(value: unknown): UsageSnapshot {
@@ -34,7 +47,7 @@ function readSnapshot(value: unknown): UsageSnapshot {
     data.timezone !== "America/Los_Angeles" || !data.source || data.source.tool !== "ccusage" ||
     !data.coverage || !datePattern.test(data.coverage.from) || !datePattern.test(data.coverage.through) ||
     !validMetrics(data.totals) || !validAgents(data.agents) || !Array.isArray(data.daily) ||
-    !data.daily.every((day) => validMetrics(day) && datePattern.test(day.date) && validAgents(day.agents)) ||
+    !data.daily.every((day) => validMetrics(day) && datePattern.test(day.date) && validAgents(day.agents) && validCodexModels(day.codexModels)) ||
     (data.claudeCloud !== undefined && data.claudeCloud !== true) || !validCodexAccount(data.codexAccount) ||
     !data.pricingGap || !Number.isFinite(data.pricingGap.totalTokens) || data.pricingGap.totalTokens < 0 ||
     !Number.isFinite(data.pricingGap.modelCount) || data.pricingGap.modelCount < 0) {
