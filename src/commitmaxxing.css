@@ -1,0 +1,118 @@
+.cm-page {
+  min-height: 100svh;
+  color-scheme: dark;
+  background: radial-gradient(ellipse 75% 450px at 48% 0, #182016 0, var(--bg) 85%);
+}
+.cm-shell { width: min(100% - 64px, 1120px); margin-inline: auto; container-type: inline-size; }
+.cm-nav {
+  min-height: 74px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.cm-nav .wordmark { gap: 6px; }
+.cm-nav .wordmark > svg { margin-right: 4px; }
+.cm-profile { display: flex; align-items: center; gap: 8px; color: #bac2b3; font-size: 13px; }
+.cm-profile:hover { color: var(--lime); }
+.cm-profile > svg:last-child { width: 13px; height: 13px; }
+.cm-intro { padding: clamp(48px, 7vw, 92px) 0 clamp(30px, 4vw, 46px); }
+.cm-intro h1 {
+  font-size: min(84px, 7.65cqi);
+  line-height: .95;
+  font-weight: 800;
+  letter-spacing: -.085em;
+}
+.cm-intro h1 span { color: var(--lime); }
+.cm-intro p {
+  margin-top: 23px;
+  max-width: 530px;
+  font-size: clamp(14px, 1.65vw, 17px);
+  line-height: 1.65;
+  color: #b9c0b4;
+}
+.cm-panel {
+  --cm-cell: 15px;
+  --cm-gap: 4px;
+  --cm-month: 20px;
+  display: grid;
+  min-width: 0;
+  gap: 25px;
+  padding: 28px;
+  border: 1px solid #313d2b;
+  border-radius: 16px;
+  background: #10160f;
+}
+.cm-panel-head, .cm-panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.cm-panel-head h2 { font-size: clamp(24px, 4vw, 39px); letter-spacing: -.055em; line-height: 1.09; }
+.cm-panel-head p { margin-top: 8px; font-size: 13px; color: #b8c0b2; }
+.cm-panel-head p span, .cm-method span { margin: 0 4px; color: #a9b69d; }
+.cm-panel-head select {
+  min-height: 40px;
+  padding: 0 10px;
+  background: #1a2317;
+  color: var(--text);
+  border: 1px solid #43513a;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cm-chart-row { display: grid; grid-template-columns: 33px minmax(0, 1fr); gap: 5px; }
+.cm-weekdays, .cm-chart {
+  display: grid;
+  grid-template-rows: var(--cm-month) repeat(7, var(--cm-cell));
+  gap: var(--cm-gap);
+}
+.cm-weekdays > span, .cm-month { font: 10px/1 var(--mono); color: #a9b59f; }
+.cm-weekdays > span { align-self: center; }
+.cm-scroll { overflow: auto hidden; scrollbar-color: #4e6341 #171e15; padding: 3px 3px 9px; margin: -3px -3px 0; }
+.cm-chart { grid-template-columns: repeat(var(--cm-columns), var(--cm-cell)); width: max-content; }
+.cm-month { grid-row: 1; align-self: center; overflow: visible; }
+.cm-day {
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid rgb(242 255 194 / 8%);
+}
+.cm-level-0 { background-color: #242f21; }
+.cm-level-1 { background-color: #36542a; }
+.cm-level-2 { background-color: #527c37; }
+.cm-level-3 { background-color: #86b948; }
+.cm-level-4 { background-color: var(--lime); }
+.cm-day:hover, .cm-day[aria-pressed="true"] { outline: 1px solid #e4f7c8; outline-offset: 1px; }
+.cm-day:focus-visible { outline: 2px solid #f0ffdf; outline-offset: 1px; z-index: 1; }
+.cm-panel-foot { border-top: 1px solid #2b3626; padding-top: 16px; }
+.cm-day-detail { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 13px; font-size: 13px; }
+.cm-day-detail time, .cm-day-detail > span { color: #b1bca8; }
+.cm-day-detail strong { color: var(--lime); font-variant-numeric: tabular-nums; }
+.cm-legend { display: flex; gap: 11px; color: #c1c9bb; font: 10px/1.4 var(--mono); white-space: nowrap; }
+.cm-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.cm-legend i { width: 10px; height: 10px; border-radius: 2px; }
+.cm-method {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  padding: 18px 0 42px;
+  font: 11px/1.65 var(--mono);
+  color: #a9b2a4;
+}
+@media (max-width: 650px) {
+  .cm-shell { width: calc(100% - 32px); }
+  .cm-nav { min-height: 62px; }
+  .cm-panel { padding: 16px; gap: 19px; --cm-cell: 17px; }
+  .cm-panel-head { align-items: flex-start; }
+  .cm-panel-head p { max-width: 190px; line-height: 1.45; }
+  .cm-panel-head select { font-size: 12px; padding-inline: 5px; }
+  .cm-panel-foot { flex-direction: column; align-items: flex-start; gap: 13px; }
+  .cm-chart-row { grid-template-columns: 27px minmax(0, 1fr); }
+}
+@media (max-width: 360px) {
+  .cm-shell { width: calc(100% - 24px); }
+  .cm-panel { padding-inline: 12px; }
+}

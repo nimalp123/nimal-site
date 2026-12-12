@@ -8,6 +8,8 @@
     { "source": "/feud/", "destination": "/feud/index.html" },
     { "source": "/s-feud", "destination": "/s-feud/index.html" },
     { "source": "/s-feud/", "destination": "/s-feud/index.html" },
+    { "source": "/commitmaxxing", "destination": "/commitmaxxing/index.html" },
+    { "source": "/commitmaxxing/", "destination": "/commitmaxxing/index.html" },
     { "source": "/tokenmaxxing", "destination": "/tokenmaxxing/index.html" },
     { "source": "/tokenmaxxing/", "destination": "/tokenmaxxing/index.html" },
     { "source": "/school", "destination": "/school/index.html" },

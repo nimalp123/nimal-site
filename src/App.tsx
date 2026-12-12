@@ -550,6 +550,9 @@ export default function App() {
           <a href="/tokenmaxxing" className="mono footer-tokenmaxxing">
             TOKENMAXXING <span>↗</span>
           </a>
+          <a href="/commitmaxxing" className="mono">
+            COMMITMAXXING <span>↗</span>
+          </a>
           <a href="#" className="back-to-top" aria-label="Back to top">
             ↑
           </a>
