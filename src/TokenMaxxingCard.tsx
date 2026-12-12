@@ -24,10 +24,10 @@ export default function TokenMaxxingCard() {
           </div>
           <div className="compute-card-art" aria-hidden="true"><img src="/images/token-compute.webp" alt="" width="1000" height="1000" loading="lazy" /><span className="mono">FIG. 002 / ITERATION AT SCALE</span></div>
           <div className="compute-card-stats" aria-busy={loading}>
-            <span className="compute-card-label mono">ESTIMATED API-EQUIVALENT VALUE</span>
+            <span className="compute-card-label mono">ESTIMATED API VALUE OF PRICED USAGE</span>
             <strong className="compute-card-value">{snapshot ? currency.format(snapshot.totals.totalCost) : "—"}</strong>
             <div className="compute-card-tokens"><strong>{snapshot ? number.format(snapshot.totals.totalTokens) : "—"}</strong><span className="mono">TOKENS PROCESSED · INCLUDES CACHE READS</span></div>
-            <span className="compute-card-note mono">API-rate estimate · not invoiced spend</span>
+            <span className="compute-card-note mono">{snapshot?.codexAccount ? "Codex cloud pricing unavailable" : "API-rate estimate for recorded usage"}</span>
             <RecentUsageRate snapshot={snapshot} compact />
           </div>
         </div>

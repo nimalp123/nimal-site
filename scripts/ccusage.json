@@ -1,0 +1,10 @@
+{
+  "codex": {
+    "defaults": {
+      "pricingOverrides": {
+        "gpt-6.2-sol": { "fastMultiplier": 2 },
+        "gpt-6.2-astra": { "fastMultiplier": 2 }
+      }
+    }
+  }
+}

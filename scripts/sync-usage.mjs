@@ -9,6 +9,7 @@ import {
 import { collectCloudUsage } from "./cloud-usage.mjs";
 
 const cloudCache = fileURLToPath(new URL("../local-data/usage-cloud", import.meta.url));
+const usageConfig = fileURLToPath(new URL("./ccusage.json", import.meta.url));
 
 function options(argv) {
   const result = {};
@@ -53,9 +54,10 @@ async function main() {
   } else {
     const result = spawnSync("npx", [
       "--yes", `ccusage@${USAGE_VERSION}`, "daily", "--json", "--by-agent", "--timezone", USAGE_TIMEZONE,
+      "--config", usageConfig,
     ], {
       encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 180_000,
-      env: cloud.claude ? { ...process.env, CLAUDE_CONFIG_DIR: cloud.claude } : process.env,
+      env: { ...process.env, CCUSAGE_TELEMETRY_DISABLED: "1", ...(cloud.claude ? { CLAUDE_CONFIG_DIR: cloud.claude } : {}) },
     });
     if (result.status !== 0) throw new Error("Local usage collection failed");
     raw = result.stdout;

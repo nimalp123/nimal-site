@@ -85,7 +85,9 @@ The production page can restore a saved seat from the previous `feud-night-nimz.
 
 The separate `/tokenmaxxing` HTML entry shares fonts and design tokens with the portfolio. A small footer link is its only mention on the main page. Its daily heatmap and tool-level totals use `America/Los_Angeles` date grouping.
 
-`npm run sync:usage` runs pinned `ccusage@20.0.26` and creates the fallback aggregate in `server/token-usage.snapshot.json`. It combines local logs with dated usage from the signed-in Claude Code CLI's hosted transcript reader. `ccusage` deduplicates usage shared by the cloud transcript and local copies, and applies the same API pricing to both. Claude can omit earlier messages after compaction. The updater retains usage it already collected under ignored `local-data/usage-cloud/`.
+`npm run sync:usage` runs pinned `ccusage@20.1.3` and creates the fallback aggregate in `server/token-usage.snapshot.json`. It combines local logs with dated usage from the signed-in Claude Code CLI's hosted transcript reader. `ccusage` deduplicates usage shared by the cloud transcript and local copies, and applies the same API pricing to both. Claude can omit earlier messages after compaction. The updater retains usage it already collected under ignored `local-data/usage-cloud/`.
+
+The collector uses `scripts/ccusage.json` and disables ccusage telemetry. The configuration applies the published 2× Fast API multiplier to recorded Fast usage while retaining context-length rates. [GPT-6.2 Sol pricing](https://developers.openai.com/api/docs/models/gpt-6.2-sol), [GPT-6.2 Astra pricing](https://developers.openai.com/api/docs/models/gpt-6.2-astra).
 
 The signed-in Codex app server supplies daily account token activity through `account/usage/read`. The page displays those counts on the provider's dates. This account-wide view overlaps local Codex logs and has no daily cloud-only attribution or compatible API cost estimate, so it sits outside the ledger totals. Unavailable provider reads reuse saved usage and log a short diagnostic. The collectors use the two local CLIs' existing sign-ins.
 

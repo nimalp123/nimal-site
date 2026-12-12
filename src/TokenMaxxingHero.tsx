@@ -39,14 +39,14 @@ export default function TokenMaxxingHero({ snapshot, refreshError = false, onRet
           <p className="tm-compute-description">The daily practice, in numbers.</p>
 
           <div className="tm-compute-value">
-            <span className="tm-compute-label">ESTIMATED API-EQUIVALENT VALUE</span>
+            <span className="tm-compute-label">ESTIMATED API VALUE OF PRICED USAGE</span>
             <strong>{currency.format(snapshot.totals.totalCost)}</strong>
-            <p>Usage valued at API rates · not invoiced spend</p>
+            <p>Recorded usage at API rates.{snapshot.codexAccount && <> <a href="#codex-account">Codex cloud pricing is unavailable.</a></>}</p>
           </div>
           <div className="tm-compute-tokens">
-            <span className="tm-compute-label">TOTAL TOKENS PROCESSED</span>
+            <span className="tm-compute-label">RECORDED TOKENS</span>
             <strong>{integer.format(snapshot.totals.totalTokens)}</strong>
-            <p>Exact count · includes cache reads</p>
+            <p>Includes cache reads</p>
           </div>
           <RecentUsageRate snapshot={snapshot} />
         </div>

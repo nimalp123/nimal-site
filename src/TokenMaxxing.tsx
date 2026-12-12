@@ -89,10 +89,10 @@ export default function TokenMaxxing() {
           </section>
         </div>
 
-        {codexAccount && <section className="tm-codex-account" aria-labelledby="tm-codex-account-title">
+        {codexAccount && <section className="tm-codex-account" id="codex-account" aria-labelledby="tm-codex-account-title">
           <div>
             <h2 id="tm-codex-account-title">Codex account activity</h2>
-            <p>OpenAI reports daily account totals without a cloud-only breakdown. The numbers can include both cloud and local activity and overlap with the ledger above.</p>
+            <p>OpenAI reports daily account totals across local and cloud activity. These counts overlap with the ledger and lack the model and token breakdown needed to price cloud sessions.</p>
           </div>
           <div>
             <strong>{fullNumber.format(codexAccount.totalTokens)} tokens</strong>

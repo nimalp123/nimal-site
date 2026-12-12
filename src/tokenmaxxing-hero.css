@@ -68,6 +68,7 @@
   font: 10px/1.7 var(--mono);
   color: var(--tm-muted);
 }
+.tm-page .tm-compute-value a { text-decoration: underline; text-underline-offset: 2px; }
 .tm-page .tm-compute-tokens {
   border-top: 1px solid var(--tm-line);
   margin-top: 26px;

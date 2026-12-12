@@ -1,4 +1,4 @@
-export const USAGE_VERSION = "20.0.26";
+export const USAGE_VERSION = "20.1.3";
 export const USAGE_TIMEZONE = "America/Los_Angeles";
 export const USAGE_SCOPE = "Local CLI usage on Nimal’s MacBook";
 const CLOUD_USAGE_SCOPE = "Local CLI and recorded Claude Code Cloud usage";
